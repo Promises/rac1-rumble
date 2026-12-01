@@ -41,6 +41,13 @@ Frame play() {
     return f;
 }
 
+// The PlayStation 2's patterns as Going Commando's mixer makes them: Smooth pulses off.
+Settings faithful() {
+    Settings s;
+    s.smooth = false;
+    return s;
+}
+
 // A rumble in play whose load-time 0, 0 reached the port, a first quiet tick behind it (events
 // count from then).
 Rumble started(const Settings& settings = Settings{}) {
@@ -248,7 +255,7 @@ void test_small_motor_density() {
         check(on == amplitude * 20 / 255, "the running sum puts the motor on amplitude / 255 of the ticks");
     }
     // Through the rumble: the long jump's small motor (a quarter) on about one tick in four.
-    Rumble r = started();
+    Rumble r = started(faithful());
     r.jumped(0x10);
     int on = 0;
     int ticks = 0;
@@ -309,7 +316,7 @@ void test_heavier_hits_are_stronger() {
 }
 
 void test_strength_scales() {
-    Settings half;
+    Settings half = faithful();
     half.strength = 50;
     Rumble full = started();
     full.hurt(1);
@@ -320,7 +327,7 @@ void test_strength_scales() {
     check(std::abs(h.large * 2 - f.large) <= 2, "50% halves the large motor");
     check(f.small == 1 && h.small == 0, "50%: the small motor off on the hit's first tick");
     check(r.tick(play()).small == 1, "and on on its second");
-    Settings low;
+    Settings low = faithful();
     low.strength = 30;
     Rumble l = started(low);
     l.hurt(1);
@@ -334,6 +341,116 @@ void test_strength_scales() {
     Rumble o = started(off);
     o.hurt(3);
     check(!o.tick(play()).send, "0% sends nothing");
+}
+
+// Smooth pulses (the default): what lasts plays one level, tick after tick; a kick keeps its attack.
+void test_smooth_pulses() {
+    // A rail: the triangle between 22 and 44 at its average, every tick the same.
+    Frame grind = play();
+    grind.grinding = true;
+    Rumble r = started();
+    bool steady = true;
+    int level = -1;
+    for (int i = 0; i < 120; ++i) {
+        const Motors m = r.tick(grind);
+        steady = steady && m.send && m.small == 0 && (level < 0 || m.large == level);
+        level = m.large;
+    }
+    check(steady && level == 33, "smoothed, a rail is one steady level (the rattle's average)");
+    Rumble raw = started(faithful());
+    int low = 255;
+    int high = 0;
+    for (int i = 0; i < 120; ++i) {
+        const int large = raw.tick(grind).large;
+        low = std::min(low, large);
+        high = std::max(high, large);
+    }
+    check(low == 22 && high == 44 && low < level && level < high, "faithful, it rises and falls around it");
+    // The Thruster-Pack's long jump: the large motor's push alone, its small motor's quarter (under
+    // half) on the large one, which is stronger already.
+    Rumble jump = started();
+    jump.jumped(0x10);
+    steady = true;
+    int ticks = 0;
+    for (Motors m = jump.tick(play()); m.large > 0; m = jump.tick(play())) {
+        steady = steady && m.small == 0 && m.large == 80;
+        ++ticks;
+    }
+    check(steady && ticks >= 26 && ticks <= 29, "smoothed, the long jump is one steady push, the small motor off");
+    // The stream weapons, the Hydro-Pack's dash and the hover hum: steady too.
+    for (std::int32_t weapon : {0x10, 0x13, 0x15}) {
+        Rumble w = started();
+        steady = true;
+        level = -1;
+        for (int i = 0; i < 60; ++i) {
+            if (i % 6 == 0) {
+                w.weapon_fired(weapon);
+            }
+            const Motors m = w.tick(play());
+            steady = steady && m.large > 0 && (level < 0 || m.large == level);
+            level = m.large;
+        }
+        check(steady, "smoothed, a stream weapon buzzes at one level");
+    }
+    Settings hum;
+    hum.hover = true;
+    for (int which = 0; which < 2; ++which) {
+        Frame f = play();
+        (which == 0 ? f.swim_dash : f.hovering) = true;
+        Rumble h = started(hum);
+        steady = true;
+        level = -1;
+        for (int i = 0; i < 60; ++i) {
+            const Motors m = h.tick(f);
+            steady = steady && m.large > 0 && (level < 0 || m.large == level);
+            level = m.large;
+        }
+        check(steady, "smoothed, the dash and the hover hum are steady");
+    }
+    // A hit, a shot, a wall jump: the same attack smoothed or not.
+    for (int event = 0; event < 3; ++event) {
+        Rumble a = started();
+        Rumble b = started(faithful());
+        for (Rumble* x : {&a, &b}) {
+            if (event == 0) {
+                x->hurt(3);
+            } else if (event == 1) {
+                x->weapon_fired(0x0F);
+            } else {
+                x->jumped(0x11);
+            }
+        }
+        bool same = true;
+        for (int i = 0; i < 40; ++i) {
+            const Motors ma = a.tick(play());
+            const Motors mb = b.tick(play());
+            same = same && ma.send == mb.send && ma.small == mb.small && ma.large == mb.large;
+        }
+        check(same, "a hit, a Blaster shot, a wall jump: smoothing leaves a kick as it is");
+    }
+    // Strength: the small motor on for a hit from half; below, its share on the large motor.
+    Settings half;
+    half.strength = 50;
+    Rumble h = started(half);
+    h.hurt(1);
+    check(h.tick(play()).small == 1 && h.tick(play()).small == 1, "50%: the hit's small motor on, tick after tick");
+    Settings weak;
+    weak.strength = 30;
+    Rumble l = started(weak);
+    l.hurt(1);
+    int on = 0;
+    int floor = 255;
+    for (int i = 0; i < 6; ++i) {
+        const Motors m = l.tick(play());
+        on += m.small;
+        floor = std::min(floor, m.large);
+    }
+    check(on == 0 && floor >= (255 * 30 + 50) / 100, "30%: the small motor off, its share on the large motor");
+    // A steady pattern is the loop's average; an event's waves are left alone.
+    const rumble::Pattern g = rumble::patterns::steady(rumble::patterns::kGrind);
+    check(g.waves[0].amplitude == 0 && g.waves[0].bias == 33, "steady(): a loop at its bias and half its height");
+    const rumble::Pattern k = rumble::patterns::steady(rumble::patterns::kHurt);
+    check(k.waves[0].amplitude == rumble::patterns::kHurt.waves[0].amplitude, "and an event's waves as they are");
 }
 
 void test_pause_stops_and_forgets() {
@@ -745,6 +862,7 @@ int main() {
     test_stream_holds_while_firing();
     test_stream_stops_on_release();
     test_small_motor_density();
+    test_smooth_pulses();
     test_continuous_does_not_halve_a_hit();
     test_grind();
     test_jumps();

@@ -47,6 +47,7 @@ Changes take effect while the game runs.
 | Explosions and camera shake | On | On, Off | Rumble with the camera's shake. |
 | Rails and swimming | On | On, Off | The rail grind's rattle and the Hydro-Pack dash's push. |
 | Hover hum | Off | On, Off | A faint hum while a pack holds Ratchet up. Not Going Commando's: it has none. |
+| Smooth pulses | On | On, Off | Rails, swimming, the stream weapons, the hover hum and the long jump rumble at one steady level, rather than the PlayStation 2's tick-by-tick patterns, which some pads (the Steam Deck's above all) play as separate pulses. Turn it off for the patterns as Going Commando's mixer makes them. |
 
 ## Requirements
 
@@ -64,6 +65,9 @@ Changes take effect while the game runs.
 - **Vehicles:** the Hoverboard races and the ship fights rumble only through the camera's shake for
   now. Going Commando's vehicle rumble is planned for a later version.
 - An explosion out of view (one that does not shake the camera) does not rumble.
+- **Steam Deck:** its rumble is played by the trackpads' haptics, which turn changes in the rumble
+  into separate pulses. **Smooth pulses** (on by default since 1.0.2) keeps what lasts steady; a very
+  weak rumble may still feel like light ticking there, as the Deck plays it.
 
 ## Credits
 

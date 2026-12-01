@@ -50,6 +50,7 @@ rumble::Settings read_settings(const openrac::Mod& mod) {
     s.grind = mod.setting<bool>("grind");
     s.jumps = mod.setting<bool>("jumps");
     s.hover = mod.setting<bool>("hover");
+    s.smooth = mod.setting<bool>("smooth");
     return s;
 }
 
@@ -163,4 +164,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("rumble", "1.0.1", load)
+OPENRAC_MOD_CPP("rumble", "1.0.2", load)

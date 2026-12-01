@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include "actuator.h"
@@ -32,6 +33,14 @@ enum Shape : unsigned char { kSquare = 1, kTriangle = 2, kSawUp = 3, kSawDown = 
 // on: a running sum gains the value each tick and the motor is on for each 255 the sum passes, so 255
 // is on every tick, 128 every other one and 64 one tick in four. Going Commando's actuator update
 // drives its small motor the same way (rac2-decomp func_L00_002D6FD8).
+//
+// Smooth pulses (the setting, on by default): a DualShock 2's motors are heavy and smooth out what
+// changes from tick to tick, a small motor on one tick in four or a rattle that rises and falls ten
+// times a second. Some pads play every change as it comes: the Steam Deck's, whose rumble is its
+// trackpads' haptics, plays those as a train of separate pulses. Smoothed, what lasts is steady
+// instead: a permanent wave plays at its average (steady()), and the small motor is on while its
+// value is half or more and otherwise off, its value then on the large motor (the stronger of
+// the two). The events' waves, each a single kick or fade, play as they are.
 
 // One wave of a pattern, in seconds (made a channel of ticks as it starts, at the game's tick); the
 // fields after the kind are the channel's own, by their names in Going Commando's (WaveChannel).
@@ -99,6 +108,19 @@ constexpr Pattern kWallJump{{{{Wave::kPulse, kSmall, 255, 0.06f}}}, 1};
 // The wrench slam striking the ground (Going Commando's pattern 25, with a camera shake): a thump
 // on both motors, the large one below a hit's, as Going Commando's is.
 constexpr Pattern kSlam{{{{Wave::kEase, kLarge, 180, 0.30f}, {Wave::kPulse, kSmall, 255, 0.10f}}}, 2};
+
+// `pattern` made steady (Smooth pulses): each permanent wave at its average, its bias and half its
+// amplitude, every tick; the rest as it is.
+constexpr Pattern steady(Pattern pattern) {
+    for (int i = 0; i < pattern.count; ++i) {
+        Wave& w = pattern.waves[static_cast<std::size_t>(i)];
+        if (w.kind == Wave::kLoop) {
+            w.bias = static_cast<std::uint8_t>(std::min(255, w.bias + (w.amplitude + 1) / 2));
+            w.amplitude = 0;
+        }
+    }
+    return pattern;
+}
 
 }  // namespace patterns
 
@@ -294,6 +316,7 @@ struct Settings {
     bool grind = true;
     bool jumps = true;
     bool hover = false;
+    bool smooth = true;  // Smooth pulses (above)
 };
 
 // What the game is doing this tick (game.hpp reads it).
@@ -464,7 +487,17 @@ public:
         const int strength = std::clamp(m_settings.strength, 0, 100);
         Motors out;
         out.large = (large * strength + 50) / 100;
-        out.small = small_motor((small * strength + 50) / 100);
+        const int small_value = (small * strength + 50) / 100;
+        if (m_settings.smooth) {
+            // On while half or more, else its value on the large motor: no on-and-off ticks.
+            m_small_sum = 0;
+            out.small = small_value >= kSmoothSmallOn ? 1 : 0;
+            if (out.small == 0) {
+                out.large = std::max(out.large, small_value);
+            }
+        } else {
+            out.small = small_motor(small_value);
+        }
         if (out.large == 0 && out.small == 0) {
             return stop();
         }
@@ -492,6 +525,8 @@ private:
     static constexpr int kJumpTag = 4;
     // A stream weapon's tag: its item, past the others.
     static constexpr int kStreamTag = 0x100;
+    // Smooth pulses: the small motor's value from which it is on (half).
+    static constexpr int kSmoothSmallOn = 128;
 
     // Events count only in play, with the hero alive.
     bool taking() const { return m_playing && !m_dead; }
@@ -518,11 +553,14 @@ private:
         return 0;
     }
 
+    // A lasting pattern as it plays: steady with Smooth pulses on.
+    Pattern lasting(const Pattern& pattern) const { return m_settings.smooth ? patterns::steady(pattern) : pattern; }
+
     // A permanent wave for as long as `on` holds: started the tick it turns on, stopped the tick
     // it turns off.
     void hold(int tag, bool on, const Pattern& pattern) {
         if (on && !m_continuous.has(tag)) {
-            m_continuous.start(pattern, m_tick, tag);
+            m_continuous.start(lasting(pattern), m_tick, tag);
         } else if (!on) {
             m_continuous.stop(tag);
         }
@@ -556,7 +594,7 @@ private:
         m_stream_tick = m_ticks;
         m_stream_hold = static_cast<std::uint32_t>(Bank::ticks(hold, m_tick));
         if (!m_continuous.has(kStreamTag + item)) {
-            m_continuous.start(pattern, m_tick, kStreamTag + item);
+            m_continuous.start(lasting(pattern), m_tick, kStreamTag + item);
         }
     }
 

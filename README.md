@@ -41,10 +41,19 @@ is dead; what was playing stops at once and does not come back after.
 In the launcher's Mods tab, read again whenever they change while the game runs:
 
 - **Strength** (0 to 100%, default 100): the large motor's strength scales; the small motor is only
-  on or off, and comes on less often (at 50%, every other tick of a kick).
+  on or off, and comes on less often (at 50%, every other tick of a kick; with Smooth pulses, it
+  stays on from 50% and below that its share goes to the large motor).
 - **Hits taken**, **Jumps**, **Wrench and kills**, **Weapons**, **Explosions and
   camera shake**, **Rails and swimming**: each on by default.
 - **Hover hum**: off by default.
+- **Smooth pulses** (on by default, since 1.0.2): what lasts plays one steady level. A DualShock 2's
+  heavy motors smooth out the patterns Going Commando's mixer makes from tick to tick (the rail's
+  rattle rising and falling ten times a second, the small motor on one tick in four during the long
+  jump); a pad that plays each change as it comes turns them into separate pulses, the Steam Deck's
+  above all (its rumble is its trackpads' haptics). Smoothed, a lasting wave (rails, the Hydro-Pack's
+  dash, the stream weapons, the hover hum) plays at its average and the small motor is on or off
+  for as long as it lasts, its share below half going to the large motor; the kicks (hits, shots,
+  jumps, the wrench) play as they are. Off: the patterns as the mixer makes them.
 
 The player's vibration settings in OpenRAC's Controls menu apply; with the mod loaded they are
 available in Ratchet & Clank too (OpenRAC shows them for a game that never rumbles once a mod has
@@ -119,7 +128,7 @@ copied: the waves here are this mod's own, set by hand, in the order Going Comma
 | Hoverbike races: a rocket fired (`racer_update_item_use`), a crash (`hoverboard_update_rider_physics`) | the Hoverboard races: no hook point at a crash | camera shake only, if any |
 | Space combat (Feltzin and the orbits): the ship's weapons, its collisions, boss parts and shots | none: Ratchet & Clank has no space combat | not here |
 | Oozla: the ferry (looping while it carries Ratchet) and the grabber | none | not here |
-| The small motor: on as often as its mixed value says (a running sum) | | the same since 1.0.1 |
+| The small motor: on as often as its mixed value says (a running sum) | | the same since 1.0.1, with Smooth pulses off |
 
 Not Going Commando's (none of its code rumbles for them): kills and crates, the wrench's knock,
 rails, the camera's shake followed as a level, the hover hum, the death jolt. Landings stay quiet,
