@@ -255,7 +255,7 @@ void test_small_motor_density() {
         check(on == amplitude * 20 / 255, "the running sum puts the motor on amplitude / 255 of the ticks");
     }
     // Through the rumble: the long jump's small motor (a quarter) on about one tick in four.
-    Rumble r = started(faithful());
+    Rumble r = started();
     r.jumped(0x10);
     int on = 0;
     int ticks = 0;
@@ -316,7 +316,7 @@ void test_heavier_hits_are_stronger() {
 }
 
 void test_strength_scales() {
-    Settings half = faithful();
+    Settings half;
     half.strength = 50;
     Rumble full = started();
     full.hurt(1);
@@ -327,7 +327,7 @@ void test_strength_scales() {
     check(std::abs(h.large * 2 - f.large) <= 2, "50% halves the large motor");
     check(f.small == 1 && h.small == 0, "50%: the small motor off on the hit's first tick");
     check(r.tick(play()).small == 1, "and on on its second");
-    Settings low = faithful();
+    Settings low;
     low.strength = 30;
     Rumble l = started(low);
     l.hurt(1);
@@ -343,7 +343,7 @@ void test_strength_scales() {
     check(!o.tick(play()).send, "0% sends nothing");
 }
 
-// Smooth pulses (the default): what lasts plays one level, tick after tick; a kick keeps its attack.
+// Smooth pulses (the default): a lasting wave plays one level, tick after tick; the events as they are.
 void test_smooth_pulses() {
     // A rail: the triangle between 22 and 44 at its average, every tick the same.
     Frame grind = play();
@@ -366,17 +366,6 @@ void test_smooth_pulses() {
         high = std::max(high, large);
     }
     check(low == 22 && high == 44 && low < level && level < high, "faithful, it rises and falls around it");
-    // The Thruster-Pack's long jump: the large motor's push alone, its small motor's quarter (under
-    // half) on the large one, which is stronger already.
-    Rumble jump = started();
-    jump.jumped(0x10);
-    steady = true;
-    int ticks = 0;
-    for (Motors m = jump.tick(play()); m.large > 0; m = jump.tick(play())) {
-        steady = steady && m.small == 0 && m.large == 80;
-        ++ticks;
-    }
-    check(steady && ticks >= 26 && ticks <= 29, "smoothed, the long jump is one steady push, the small motor off");
     // The stream weapons, the Hydro-Pack's dash and the hover hum: steady too.
     for (std::int32_t weapon : {0x10, 0x13, 0x15}) {
         Rumble w = started();
@@ -407,8 +396,8 @@ void test_smooth_pulses() {
         }
         check(steady, "smoothed, the dash and the hover hum are steady");
     }
-    // A hit, a shot, a wall jump: the same attack smoothed or not.
-    for (int event = 0; event < 3; ++event) {
+    // A hit, a shot, a wall jump, the long jump: the same smoothed or not.
+    for (int event = 0; event < 4; ++event) {
         Rumble a = started();
         Rumble b = started(faithful());
         for (Rumble* x : {&a, &b}) {
@@ -417,7 +406,7 @@ void test_smooth_pulses() {
             } else if (event == 1) {
                 x->weapon_fired(0x0F);
             } else {
-                x->jumped(0x11);
+                x->jumped(event == 2 ? 0x11 : 0x10);
             }
         }
         bool same = true;
@@ -426,26 +415,8 @@ void test_smooth_pulses() {
             const Motors mb = b.tick(play());
             same = same && ma.send == mb.send && ma.small == mb.small && ma.large == mb.large;
         }
-        check(same, "a hit, a Blaster shot, a wall jump: smoothing leaves a kick as it is");
+        check(same, "a hit, a Blaster shot, a wall jump, the long jump: smoothing leaves an event as it is");
     }
-    // Strength: the small motor on for a hit from half; below, its share on the large motor.
-    Settings half;
-    half.strength = 50;
-    Rumble h = started(half);
-    h.hurt(1);
-    check(h.tick(play()).small == 1 && h.tick(play()).small == 1, "50%: the hit's small motor on, tick after tick");
-    Settings weak;
-    weak.strength = 30;
-    Rumble l = started(weak);
-    l.hurt(1);
-    int on = 0;
-    int floor = 255;
-    for (int i = 0; i < 6; ++i) {
-        const Motors m = l.tick(play());
-        on += m.small;
-        floor = std::min(floor, m.large);
-    }
-    check(on == 0 && floor >= (255 * 30 + 50) / 100, "30%: the small motor off, its share on the large motor");
     // A steady pattern is the loop's average; an event's waves are left alone.
     const rumble::Pattern g = rumble::patterns::steady(rumble::patterns::kGrind);
     check(g.waves[0].amplitude == 0 && g.waves[0].bias == 33, "steady(): a loop at its bias and half its height");
@@ -522,7 +493,8 @@ void test_toggles() {
 }
 
 void test_weapon_classes() {
-    check(rumble::weapon_class(0x0F) == WeaponClass::kLight, "Blaster: light");
+    check(rumble::weapon_class(0x0F) == WeaponClass::kRapid, "Blaster: rapid fire");
+    check(rumble::weapon_class(0x0E) == WeaponClass::kLight, "Taunter: light");
     check(rumble::weapon_class(0x0A) == WeaponClass::kMedium, "Bomb Glove: medium");
     check(rumble::weapon_class(0x0B) == WeaponClass::kHeavy, "Devastator: heavy");
     check(rumble::weapon_class(0x17) == WeaponClass::kHeavy, "R.Y.N.O.: heavy");
@@ -534,13 +506,81 @@ void test_weapon_classes() {
     check(rumble::weapon_class(-1) == WeaponClass::kNone, "nor nothing");
 
     Rumble light = started();
-    light.weapon_fired(0x0F);
+    light.weapon_fired(0x11);
     const Run a = run(light, play());
     Rumble heavy = started();
     heavy.weapon_fired(0x0B);
     const Run b = run(heavy, play());
-    check(a.on > 0 && a.on <= 5 && a.peak < 120, "a Blaster shot: a short, light kick");
+    check(a.on > 0 && a.on <= 5 && a.peak < 120, "a Mine Glove throw: a short, light kick");
     check(b.on > 10 && b.peak >= 240, "a Devastator shot: long and full");
+}
+
+// The Blaster as Going Commando drives its Lancer: each shot a short wave on the small motor alone,
+// started again by the next, so held fire is one buzz.
+void test_rapid_fire_buzzes_like_the_lancer() {
+    constexpr float kNtsc = 1.0f / 60.0f;
+    // A single shot: 8 ticks of the small motor, dipping and coming back, never to nothing.
+    rumble::Bank one;
+    one.restart(rumble::patterns::kShotRapid, kNtsc, 5);
+    std::vector<int> values;
+    bool large = false;
+    while (one.playing()) {
+        const auto v = one.mix();
+        values.push_back(v[rumble::kSmall]);
+        large = large || v[rumble::kLarge] != 0;
+    }
+    const int lowest = *std::min_element(values.begin(), values.end());
+    const int highest = *std::max_element(values.begin(), values.end());
+    check(values.size() == 8 && !large, "a Blaster shot: 8 ticks of the small motor alone");
+    check(lowest >= 100 && highest <= 180 && highest - lowest >= 50 && values.front() > values[3] &&
+              values.back() > values[3],
+          "a cosine that dips and comes back, never to nothing");
+    // Shots every 8 ticks or faster: started again each time, so the wave never empties.
+    for (int interval : {4, 6, 8}) {
+        rumble::Bank bank;
+        bool held = true;
+        for (int t = 0; t < 64; ++t) {
+            if (t % interval == 0) {
+                bank.restart(rumble::patterns::kShotRapid, kNtsc, 5);
+            }
+            held = held && bank.mix()[rumble::kSmall] >= 100;
+        }
+        check(held, "held fire: each shot starts the wave again, without a gap");
+    }
+
+    // Through the rumble, held fire at the rates a gun fires: the small motor on about every other
+    // tick (the cosine's 112 to 176 of 255 in the running sum), never three ticks off in a row, the
+    // large motor still; it ends 8 ticks after the last shot.
+    for (int interval : {4, 6, 7, 8}) {
+        Rumble r;
+        r.set_tick(kNtsc);
+        r.announced();
+        Frame f = play();
+        f.tick = kNtsc;
+        r.tick(f);
+        int on = 0;
+        int off_run = 0;
+        int longest_off = 0;
+        bool large = false;
+        for (int t = 0; t < 120; ++t) {
+            if (t % interval == 0) {
+                r.weapon_fired(0x0F);
+            }
+            const Motors m = r.tick(f);
+            on += m.small;
+            off_run = m.small != 0 ? 0 : off_run + 1;
+            longest_off = std::max(longest_off, off_run);
+            large = large || m.large != 0;
+        }
+        check(on >= 120 * 40 / 100 && on <= 120 * 70 / 100, "held Blaster fire: the small motor on about every other tick");
+        check(longest_off <= 2 && !large, "a steady buzz, no large motor");
+        int tail = 0;
+        while (tail < 30 && r.events().playing()) {
+            r.tick(f);
+            ++tail;
+        }
+        check(tail <= 8 && !r.events().playing(), "and it stops within the Lancer's 8 ticks of the last shot");
+    }
 }
 
 void test_stream_stops_on_release() {
@@ -862,6 +902,7 @@ int main() {
     test_stream_holds_while_firing();
     test_stream_stops_on_release();
     test_small_motor_density();
+    test_rapid_fire_buzzes_like_the_lancer();
     test_smooth_pulses();
     test_continuous_does_not_halve_a_hit();
     test_grind();

@@ -34,13 +34,11 @@ enum Shape : unsigned char { kSquare = 1, kTriangle = 2, kSawUp = 3, kSawDown = 
 // is on every tick, 128 every other one and 64 one tick in four. Going Commando's actuator update
 // drives its small motor the same way (rac2-decomp func_L00_002D6FD8).
 //
-// Smooth pulses (the setting, on by default): a DualShock 2's motors are heavy and smooth out what
-// changes from tick to tick, a small motor on one tick in four or a rattle that rises and falls ten
-// times a second. Some pads play every change as it comes: the Steam Deck's, whose rumble is its
-// trackpads' haptics, plays those as a train of separate pulses. Smoothed, what lasts is steady
-// instead: a permanent wave plays at its average (steady()), and the small motor is on while its
-// value is half or more and otherwise off, its value then on the large motor (the stronger of
-// the two). The events' waves, each a single kick or fade, play as they are.
+// Smooth pulses (the setting, on by default): the mod's lasting waves (a rail, the Hydro-Pack's
+// dash, a stream weapon, the hover hum) are its own triangles on the large motor, rising and falling
+// several times a second. A DualShock 2's heavy large motor smooths that out; some pads play it as
+// it comes, the Steam Deck's (its rumble is its trackpads' haptics) as separate pulses. Smoothed,
+// each plays at its average (steady()). The events' waves play as they are.
 
 // One wave of a pattern, in seconds (made a channel of ticks as it starts, at the game's tick); the
 // fields after the kind are the channel's own, by their names in Going Commando's (WaveChannel).
@@ -49,8 +47,10 @@ enum Shape : unsigned char { kSquare = 1, kTriangle = 2, kSawUp = 3, kSawDown = 
 //         kEase: a half cosine from `amplitude` to nothing over `duration` (softer at both ends)
 //         kLoop: a permanent triangle between `bias` and `bias + amplitude`, `period` a cycle,
 //                until it is stopped (`duration` unused)
+//         kBuzz: a cosine between `bias` and `bias + amplitude`, `period` a cycle, from just
+//                below its top, for `duration`
 struct Wave {
-    enum Kind : std::uint8_t { kPulse, kFade, kEase, kLoop } kind;
+    enum Kind : std::uint8_t { kPulse, kFade, kEase, kLoop, kBuzz } kind;
     std::uint8_t output;
     std::uint8_t amplitude;
     float duration;
@@ -82,8 +82,15 @@ constexpr Pattern kDeath{{{{Wave::kPulse, kLarge, 255, 0.25f},
 constexpr Pattern kWrench{{{{Wave::kFade, kLarge, 170, 0.12f}, {Wave::kPulse, kSmall, 255, 0.05f}}}, 2};
 // An enemy killed, a crate broken.
 constexpr Pattern kKill{{{{Wave::kFade, kLarge, 120, 0.18f}}}, 1};
-// A shot: the Blaster's kick, a bomb's throw, the Devastator's and the R.Y.N.O.'s launch.
+// A shot: a light weapon's kick, a bomb's throw, the Devastator's and the R.Y.N.O.'s launch.
 constexpr Pattern kShotLight{{{{Wave::kFade, kLarge, 90, 0.08f}}}, 1};
+// A rapid-fire shot (the Blaster's), as Going Commando drives its Lancer: for each shot its
+// lancer_update starts a short wave on the small motor alone, a cosine that dips and comes back
+// over about a shot's gap and never to nothing, so held fire is one buzz (rac2-decomp
+// src/levels/shared/L00_003A6C30-g8.c). Here a cosine between 112 and 176 over 8 ticks, set by
+// hand; each shot starts it again (Rumble::weapon_fired), so it buzzes on for as long as the shots
+// come, at any rate up to one every 8 ticks.
+constexpr Pattern kShotRapid{{{{Wave::kBuzz, kSmall, 64, 8.0f / 60.0f, 0.0f, 8.0f / 60.0f, 112}}}, 1};
 constexpr Pattern kShotMedium{{{{Wave::kFade, kLarge, 170, 0.16f}, {Wave::kPulse, kSmall, 255, 0.06f}}}, 2};
 constexpr Pattern kShotHeavy{{{{Wave::kEase, kLarge, 255, 0.35f}, {Wave::kPulse, kSmall, 255, 0.12f}}}, 2};
 // Held weapons, permanent while they fire: the Pyrocitor's roar, the Tesla Claw's crackle, the
@@ -128,13 +135,14 @@ constexpr Pattern steady(Pattern pattern) {
 
 // How a weapon's shot feels, by the game's item id (OpenRAC port/game/rac1/host/figure_tracks.h,
 // the save tables).
-enum class WeaponClass { kNone, kLight, kMedium, kHeavy, kFlame, kTesla, kBeam };
+enum class WeaponClass { kNone, kRapid, kLight, kMedium, kHeavy, kFlame, kTesla, kBeam };
 
 inline WeaponClass weapon_class(std::int32_t item) {
     switch (item) {
         case 0x09:  // Suck Cannon (its spat enemy)
-        case 0x0E:  // Taunter
         case 0x0F:  // Blaster
+            return WeaponClass::kRapid;
+        case 0x0E:  // Taunter
         case 0x11:  // Mine Glove
         case 0x18:  // Drone Device
         case 0x19:  // Decoy Glove
@@ -189,6 +197,12 @@ public:
             }
         }
         return false;
+    }
+
+    // Starts `pattern` tagged `tag` again from its first tick, in place of the one playing.
+    void restart(const Pattern& pattern, float tick, int tag) {
+        stop(tag);
+        start(pattern, tick, tag);
     }
 
     // Empties the channels of the waves tagged `tag`.
@@ -292,6 +306,15 @@ private:
                 const int half = std::max(1, ticks(w.period, tick) / 2);
                 c.kind = kTriangle;
                 c.permanent = 1;
+                c.rise = static_cast<short>(half);
+                c.fall = static_cast<short>(half);
+                break;
+            }
+            case Wave::kBuzz: {
+                // (cos(angle) + 1) / 2 * amplitude + bias, the angle 0 at frame 0 and pi half a
+                // period on: frame 1 is just below the top.
+                const int half = std::max(1, ticks(w.period, tick) / 2);
+                c.kind = kCosine;
                 c.rise = static_cast<short>(half);
                 c.fall = static_cast<short>(half);
                 break;
@@ -420,6 +443,9 @@ public:
         switch (weapon_class(item)) {
             case WeaponClass::kNone:
                 return;
+            case WeaponClass::kRapid:
+                m_events.restart(patterns::kShotRapid, m_tick, kRapidTag);
+                return;
             case WeaponClass::kLight:
                 m_events.start(patterns::kShotLight, m_tick);
                 return;
@@ -487,17 +513,7 @@ public:
         const int strength = std::clamp(m_settings.strength, 0, 100);
         Motors out;
         out.large = (large * strength + 50) / 100;
-        const int small_value = (small * strength + 50) / 100;
-        if (m_settings.smooth) {
-            // On while half or more, else its value on the large motor: no on-and-off ticks.
-            m_small_sum = 0;
-            out.small = small_value >= kSmoothSmallOn ? 1 : 0;
-            if (out.small == 0) {
-                out.large = std::max(out.large, small_value);
-            }
-        } else {
-            out.small = small_motor(small_value);
-        }
+        out.small = small_motor((small * strength + 50) / 100);
         if (out.large == 0 && out.small == 0) {
             return stop();
         }
@@ -523,10 +539,10 @@ private:
     static constexpr int kHoverTag = 3;
     // The jumps' kicks, in the events' bank.
     static constexpr int kJumpTag = 4;
+    // The rapid-fire weapon's buzz, in the events' bank.
+    static constexpr int kRapidTag = 5;
     // A stream weapon's tag: its item, past the others.
     static constexpr int kStreamTag = 0x100;
-    // Smooth pulses: the small motor's value from which it is on (half).
-    static constexpr int kSmoothSmallOn = 128;
 
     // Events count only in play, with the hero alive.
     bool taking() const { return m_playing && !m_dead; }

@@ -15,8 +15,8 @@ for the same kind of moments in Ratchet & Clank, on Going Commando's own vibrati
 - **The wrench:** a knock each time it connects (swung or thrown), and a thump as the wrench slam
   strikes the ground.
 - **Kills and crates:** a short bump for each enemy killed and each crate broken.
-- **Weapons:** a kick per shot, light for the Blaster, heavier for the Bomb Glove and Walloper,
-  strongest for the Devastator and the R.Y.N.O. While the Pyrocitor, Tesla Claw or Morph-o-Ray
+- **Weapons:** a kick per shot: held Blaster fire is one buzz, as Going Commando's Lancer is; light
+  for the gadgets, heavier for the Bomb Glove and Walloper, strongest for the Devastator and the R.Y.N.O. While the Pyrocitor, Tesla Claw or Morph-o-Ray
   fires, a steady buzz that stops as you let go of the button.
 - **Explosions and camera shake:** rumble as strong as the camera's shake, for explosions near it,
   quakes and scripted moments.
@@ -47,7 +47,7 @@ Changes take effect while the game runs.
 | Explosions and camera shake | On | On, Off | Rumble with the camera's shake. |
 | Rails and swimming | On | On, Off | The rail grind's rattle and the Hydro-Pack dash's push. |
 | Hover hum | Off | On, Off | A faint hum while a pack holds Ratchet up. Not Going Commando's: it has none. |
-| Smooth pulses | On | On, Off | Rails, swimming, the stream weapons, the hover hum and the long jump rumble at one steady level, rather than the PlayStation 2's tick-by-tick patterns, which some pads (the Steam Deck's above all) play as separate pulses. Turn it off for the patterns as Going Commando's mixer makes them. |
+| Smooth pulses | On | On, Off | Rails, swimming, the stream weapons and the hover hum rumble at one steady level rather than rising and falling, which some pads (the Steam Deck's above all) play as separate pulses. |
 
 ## Requirements
 
@@ -65,9 +65,10 @@ Changes take effect while the game runs.
 - **Vehicles:** the Hoverboard races and the ship fights rumble only through the camera's shake for
   now. Going Commando's vehicle rumble is planned for a later version.
 - An explosion out of view (one that does not shake the camera) does not rumble.
-- **Steam Deck:** its rumble is played by the trackpads' haptics, which turn changes in the rumble
-  into separate pulses. **Smooth pulses** (on by default since 1.0.2) keeps what lasts steady; a very
-  weak rumble may still feel like light ticking there, as the Deck plays it.
+- **Steam Deck:** its rumble is played by the trackpads' haptics, which play a rumble that rises and
+  falls, or stops and starts, as separate pulses. Since 1.0.2 the Blaster buzzes as Going
+  Commando's Lancer does and **Smooth pulses** (on by default) keeps rails and the other lasting
+  waves steady.
 
 ## Credits
 

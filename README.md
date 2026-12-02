@@ -19,8 +19,9 @@ Commando's own mixer, copied from its decompilation. PAL and NTSC-U.
 - **The wrench**: a short knock each time it connects with an enemy, a crate or a wall (swung or
   thrown), and a thump as the wrench slam strikes the ground.
 - **Kills and crates**: a short bump for each enemy killed and each crate broken.
-- **Weapons**, a kick per shot by weapon: light for the Blaster, Mine Glove, Decoy Glove, Drone
-  Device, Taunter and Suck Cannon; heavier for the Bomb Glove, Visibomb Gun, Walloper and Glove of
+- **Weapons**, a kick per shot by weapon: for the Blaster, a buzz on the small motor that each shot
+  starts again, so held fire is one buzz, as Going Commando drives its Lancer; light for the Mine
+  Glove, Decoy Glove, Drone Device, Taunter and Suck Cannon; heavier for the Bomb Glove, Visibomb Gun, Walloper and Glove of
   Doom; strongest for the Devastator and the R.Y.N.O. While the Pyrocitor, Tesla Claw or
   Morph-o-Ray fires, a steady low buzz of its own (a roar, a crackle, a hum), which stops the tick
   its button is let go, as Going Commando's looping weapon waves do.
@@ -41,19 +42,15 @@ is dead; what was playing stops at once and does not come back after.
 In the launcher's Mods tab, read again whenever they change while the game runs:
 
 - **Strength** (0 to 100%, default 100): the large motor's strength scales; the small motor is only
-  on or off, and comes on less often (at 50%, every other tick of a kick; with Smooth pulses, it
-  stays on from 50% and below that its share goes to the large motor).
+  on or off, and comes on less often (at 50%, every other tick of a kick).
 - **Hits taken**, **Jumps**, **Wrench and kills**, **Weapons**, **Explosions and
   camera shake**, **Rails and swimming**: each on by default.
 - **Hover hum**: off by default.
-- **Smooth pulses** (on by default, since 1.0.2): what lasts plays one steady level. A DualShock 2's
-  heavy motors smooth out the patterns Going Commando's mixer makes from tick to tick (the rail's
-  rattle rising and falling ten times a second, the small motor on one tick in four during the long
-  jump); a pad that plays each change as it comes turns them into separate pulses, the Steam Deck's
-  above all (its rumble is its trackpads' haptics). Smoothed, a lasting wave (rails, the Hydro-Pack's
-  dash, the stream weapons, the hover hum) plays at its average and the small motor is on or off
-  for as long as it lasts, its share below half going to the large motor; the kicks (hits, shots,
-  jumps, the wrench) play as they are. Off: the patterns as the mixer makes them.
+- **Smooth pulses** (on by default, since 1.0.2): the lasting waves (rails, the Hydro-Pack's dash,
+  the stream weapons, the hover hum) are this mod's own triangles on the large motor, rising and
+  falling several times a second. A heavy large motor smooths that out; a pad that plays each change
+  as it comes, the Steam Deck's above all (its rumble is its trackpads' haptics), plays it as
+  separate pulses. Smoothed, each plays at its average, one steady level. Off: the triangles.
 
 The player's vibration settings in OpenRAC's Controls menu apply; with the mod loaded they are
 available in Ratchet & Clank too (OpenRAC shows them for a game that never rumbles once a mod has
@@ -121,14 +118,15 @@ copied: the waves here are this mod's own, set by hand, in the order Going Comma
 | The wrench slam striking the ground (0x14): both motors, the large one below a hit's, with a camera shake | 0x14, its animation's frame 27 | Wrench and kills |
 | The swim dash (0x34): every tick it lasts, ended by the change of state | 0x35, the Hydro-Pack's dash | Rails and swimming |
 | State 0x1F with an object in hand | none found (Ratchet & Clank's 0x1F is an idle wait) | not here |
-| Weapons, a short kick per shot, on both motors for those checked (`minirocket_tube_update`, `blitz_gun_update`, `lancer_update`, `gravity_bomb_launcher_update`, `mini_l00_nuke_update`, `vaporizer_update`, `bouncer_update`, `megarocket_cannon_update`, `UpdateLockOnWeapon`, `UpdateSpreadWeapon`, `UpdateScopedWeapon`), a rising wave as `charging_weapon_update` charges | Ratchet & Clank's weapons, a shot each `take_ammo` | Weapons (kicks by weapon, the mod's own strengths) |
+| Weapons, a short kick per shot, on both motors for those checked (`minirocket_tube_update`, `blitz_gun_update`, `gravity_bomb_launcher_update`, `mini_l00_nuke_update`, `vaporizer_update`, `bouncer_update`, `megarocket_cannon_update`, `UpdateLockOnWeapon`, `UpdateSpreadWeapon`, `UpdateScopedWeapon`), a rising wave as `charging_weapon_update` charges | Ratchet & Clank's weapons, a shot each `take_ammo` | Weapons (kicks by weapon, the mod's own strengths) |
+| The Lancer (`lancer_update`): each shot a short wave on the small motor alone, which dips and comes back, so held fire is one buzz; the Heavy Lancer a looping one while it fires | the Blaster, a shot each `take_ammo` | Weapons: the Blaster's buzz, since 1.0.2 |
 | `lancer_update` for its second moby class (the upgraded Lancer, it seems): a looping wave from its first shot until its button is let go or its ammo runs out (`actuator_end_looping_waves`) | the stream weapons: Pyrocitor, Tesla Claw, Morph-o-Ray | Weapons: a buzz that stops as the button is let go |
 | Every change of the hero's state stops all waves (`actuator_stop_all`), but for 50 ticks after the wrench slam strikes | | the jumps' push only; the mod's other events play their length |
 | Dying: nothing (the change to the dying state stops everything) | | Hits taken: a long jolt, the mod's own |
 | Hoverbike races: a rocket fired (`racer_update_item_use`), a crash (`hoverboard_update_rider_physics`) | the Hoverboard races: no hook point at a crash | camera shake only, if any |
 | Space combat (Feltzin and the orbits): the ship's weapons, its collisions, boss parts and shots | none: Ratchet & Clank has no space combat | not here |
 | Oozla: the ferry (looping while it carries Ratchet) and the grabber | none | not here |
-| The small motor: on as often as its mixed value says (a running sum) | | the same since 1.0.1, with Smooth pulses off |
+| The small motor: on as often as its mixed value says (a running sum) | | the same since 1.0.1 |
 
 Not Going Commando's (none of its code rumbles for them): kills and crates, the wrench's knock,
 rails, the camera's shake followed as a level, the hover hum, the death jolt. Landings stay quiet,
